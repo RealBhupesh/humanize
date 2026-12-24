@@ -25,6 +25,16 @@ from humanize import number
         ("102", "102nd"),
         ("103", "103rd"),
         ("111", "111th"),
+        (-1, "-1st"),
+        (-2, "-2nd"),
+        (-3, "-3rd"),
+        (-4, "-4th"),
+        (-9, "-9th"),
+        (-11, "-11th"),
+        (-12, "-12th"),
+        (-13, "-13th"),
+        ("-101", "-101st"),
+        (-111, "-111th"),
         ("something else", "something else"),
         (None, "None"),
         (math.nan, "NaN"),
@@ -212,6 +222,13 @@ def test_apnumber(test_input: int | str, expected: str) -> None:
     assert humanize.apnumber(test_input) == expected
 
 
+@pytest.mark.parametrize("sign", [1, -1])
+def test_integer_too_large_for_float(sign: int) -> None:
+    value = sign * 10**400
+    assert humanize.ordinal(value) == f"{value}th"
+    assert humanize.apnumber(value) == str(value)
+
+
 @pytest.mark.parametrize(
     "test_input, expected",
     [
@@ -332,6 +349,9 @@ def test_clamp(test_args: list[typing.Any], expected: str) -> None:
         ([1.235e29, "A"], "124 RA"),
         ([2.56e-30, "V"], "2.56 qV"),
         ([2.596e32, "F"], "260 QF"),
+        ([9.999e30, "F"], "10.0 QF"),
+        ([99.99e30, "F"], "100 QF"),
+        ([-9.999e30, "F"], "-10.0 QF"),
         ([1e50], "1.00 x 10⁵⁰"),
         ([1e-50], "1.00 x 10⁻⁵⁰"),
         ([-1500, "V"], "-1.50 kV"),
