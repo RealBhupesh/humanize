@@ -114,6 +114,8 @@ def ordinal(value: NumberOrString, gender: str = "male") -> str:
         '101st'
         >>> ordinal(111)
         '111th'
+        >>> ordinal(-1)
+        '-1st'
         >>> ordinal("something else")
         'something else'
         >>> ordinal([1, 2, 3]) == "[1, 2, 3]"
@@ -131,13 +133,16 @@ def ordinal(value: NumberOrString, gender: str = "male") -> str:
     import math
 
     try:
-        if not math.isfinite(float(value)):
+        # Integers are always finite, and may be too large to convert to float
+        if not isinstance(value, int) and not math.isfinite(float(value)):
             return _format_not_finite(float(value))
         value = int(value)
     except (TypeError, ValueError):
         return str(value)
     gender = "male" if gender == "male" else "female"
-    digit = 0 if value % 100 in (11, 12, 13) else value % 10
+    # The suffix depends on the magnitude: in Python, -1 % 10 is 9, not 1
+    magnitude = abs(value)
+    digit = 0 if magnitude % 100 in (11, 12, 13) else magnitude % 10
     return f"{value}{P_(*_ORDINAL_SUFFIXES[gender][digit])}"
 
 
@@ -330,7 +335,8 @@ def apnumber(value: NumberOrString) -> str:
     import math
 
     try:
-        if not math.isfinite(float(value)):
+        # Integers are always finite, and may be too large to convert to float
+        if not isinstance(value, int) and not math.isfinite(float(value)):
             return _format_not_finite(float(value))
         value = int(value)
     except (TypeError, ValueError):
@@ -592,8 +598,9 @@ def metric(value: float, unit: str = "", precision: int = 3) -> str:
     old_bucket = exponent // 3 * 3
     value /= 10**old_bucket
     digits = int(max(0, precision - exponent % 3 - 1))
-    # Absorb a rounding carry (9.999 -> 10.0) by bumping the exponent.
-    if exponent < 30 and round(abs(value), digits) >= 10 ** (exponent % 3 + 1):
+    # Absorb a rounding carry (9.999 -> 10.0) by bumping the exponent, unless that
+    # needs a prefix larger than quetta.
+    if exponent < 32 and round(abs(value), digits) >= 10 ** (exponent % 3 + 1):
         exponent += 1
         new_bucket = exponent // 3 * 3
         value /= 10 ** (new_bucket - old_bucket)

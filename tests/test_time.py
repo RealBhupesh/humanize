@@ -154,12 +154,46 @@ def test_naturaldelta(test_input: float | dt.timedelta, expected: str) -> None:
 def test_naturaldelta_non_finite(value: float, expected: str) -> None:
     """Non-finite floats are returned unchanged instead of raising."""
     assert humanize.naturaldelta(value) == expected
+    assert humanize.naturaltime(value) == expected
+    assert humanize.precisedelta(value) == expected
 
 
 def test_naturaldelta_too_large_value_raises() -> None:
     """A too-large *finite* value still raises OverflowError (unlike inf)."""
     with pytest.raises(OverflowError):
         humanize.naturaldelta(1e30)
+    with pytest.raises(OverflowError):
+        humanize.naturaltime(1e30)
+    with pytest.raises(OverflowError):
+        humanize.precisedelta(1e30)
+
+
+@freeze_time(FROZEN_DATE)
+def test_delta_outside_datetime_range() -> None:
+    """A delta reaching before year 1 or after year 9999 is still valid."""
+    delta = dt.timedelta(days=365 * 9000)
+    assert humanize.naturaltime(delta) == "9,000 years ago"
+    assert humanize.naturaltime(-delta) == "9,000 years from now"
+    assert humanize.naturaltime(delta.total_seconds()) == "9,000 years ago"
+    assert humanize.precisedelta(delta) == "9,000 years"
+    assert humanize.precisedelta(-delta) == "9,000 years"
+    assert humanize.precisedelta(delta.total_seconds()) == "9,000 years"
+
+
+@pytest.mark.parametrize(
+    "value, minimum_unit, expected",
+    [
+        (0.004, "seconds", "now"),
+        (0.004, "milliseconds", "4 milliseconds ago"),
+        (0.7, "milliseconds", "700 milliseconds ago"),
+        (0.000004, "microseconds", "4 microseconds ago"),
+    ],
+)
+def test_naturaltime_fractional_seconds(
+    value: float, minimum_unit: str, expected: str
+) -> None:
+    """Floats aren't rounded to whole seconds when smaller units are requested."""
+    assert humanize.naturaltime(value, minimum_unit=minimum_unit) == expected
 
 
 @freeze_time(FROZEN_DATE)
