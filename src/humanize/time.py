@@ -70,8 +70,12 @@ def _date_and_delta(
     """Turn a value into a date and a timedelta which represents how long ago it was.
 
     If that's not possible, return `(None, value)`.
+
+    If the date is outside the range supported by `datetime`, it is clamped to the
+    earliest or latest representable one.
     """
     import datetime as dt
+    import math
 
     if not now:
         now = _now()
@@ -79,15 +83,28 @@ def _date_and_delta(
         date = value
         delta = now - value
     elif isinstance(value, dt.timedelta):
-        date = now - value
         delta = value
     else:
         try:
             value = value if precise else round(value)
             delta = dt.timedelta(seconds=value)
-            date = now - delta
         except (ValueError, TypeError):
             return None, value
+        except OverflowError:
+            # Infinity isn't convertible, but a too-large finite value is an error
+            if math.isfinite(value):
+                raise
+            return None, value
+
+    if not isinstance(value, dt.datetime):
+        try:
+            date = now - delta
+        except OverflowError:
+            # Naive, like `now`
+            if delta < dt.timedelta(0):
+                date = dt.datetime.max  # noqa: DTZ901
+            else:
+                date = dt.datetime.min  # noqa: DTZ901
     return date, _abs_timedelta(delta)
 
 
@@ -292,7 +309,9 @@ def naturaltime(
 
     now = when or _now()
 
-    date, delta = _date_and_delta(value, now=now)
+    # Only round to whole seconds if smaller units aren't wanted
+    precise = minimum_unit.upper() != Unit.SECONDS.name
+    date, delta = _date_and_delta(value, now=now, precise=precise)
     if date is None:
         return str(value)
     # determine tense by value only if datetime/timedelta were passed
